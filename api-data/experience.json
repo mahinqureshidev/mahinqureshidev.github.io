@@ -1,0 +1,42 @@
+{
+  "company": "Evozone Technolabs Pvt. Ltd. · Jaipur",
+  "role": "Software Engineer",
+  "start": "March 2026",
+  "period": "March 2026 – Present",
+  "about": [
+    "I am a backend developer based in Jaipur, India, with over two years of experience in Go, Python, Django REST Framework, REST APIs, MySQL and SQL Server.",
+    "My work spans backend API development, database design and query optimization, JWT authentication, WebSocket integration and performance tuning. I also have experience with automation, database-driven AI and IoT applications, and mentoring junior developers."
+  ],
+  "responsibilities": [
+    "Develop and maintain scalable backend applications using Golang.",
+    "Design and implement high-performance RESTful APIs for sports.",
+    "Optimize database queries and backend processes for performance and reliability.",
+    "Perform API testing, debugging and performance analysis with Postman and SQL tools.",
+    "Contribute to backend architecture and database design discussions."
+  ],
+  "history": [
+    {
+      "company": "PADMANABH Innovations · Jaipur",
+      "role": "Python Backend Developer & SME",
+      "period": "May 2024 – Dec 2026",
+      "responsibilities": [
+        "Developed backend applications and automation solutions with Python and Django.",
+        "Built database-driven systems for AI and IoT applications and maintained REST APIs.",
+        "Implemented data validation, transformation and processing pipelines.",
+        "Mentored students and junior developers in Python and robotics tools.",
+        "Prepared technical documentation and project implementation guides."
+      ]
+    }
+  ],
+  "education": [
+    "B.Tech – Computer Science & Engineering · Arya College of Engineering, Jaipur (Rajasthan Technical University) · 2020–2024",
+    "Rajasthan Board of Secondary Education · 2020",
+    "Rajasthan Board of Secondary Education · 2018"
+  ],
+  "certifications": [
+    "Data Structures & Algorithms (C++) – Offline Workshop",
+    "Salesforce Development Training – AU Foundation · March 2024",
+    "Application Development Using Flutter – Learn and Build Program · September 2023",
+    "Android Development using Kotlin & XML – Internshala · October 2022"
+  ]
+}

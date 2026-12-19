@@ -1,0 +1,55 @@
+name: Deploy frontend
+on:
+  push:
+    branches: [master]
+    paths: ['frontend/**', 'backend/**', '.github/workflows/frontend-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Test and export portfolio responses
+        working-directory: backend
+        run: |
+          go mod download
+          go mod verify
+          go test -mod=readonly ./...
+          go run -mod=readonly . -export ../frontend/api-data
+      - name: Configure public API URL
+        env:
+          API_BASE: ${{ vars.PORTFOLIO_API_BASE }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlsplit
+          url = os.environ.get("API_BASE", "").strip().rstrip("/")
+          if url:
+              parsed = urlsplit(url)
+              if parsed.scheme != "https" or not parsed.hostname or parsed.path != "/api/v1" or parsed.username or parsed.password or parsed.query or parsed.fragment:
+                  raise SystemExit("PORTFOLIO_API_BASE must be an HTTPS URL ending in /api/v1")
+          with open("frontend/js/config.js", "w") as output:
+              output.write("window.PORTFOLIO_API_BASE = " + json.dumps(url) + ";\n")
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+      - uses: actions/deploy-pages@v4
+        id: deployment

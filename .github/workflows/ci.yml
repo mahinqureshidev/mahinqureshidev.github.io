@@ -1,0 +1,39 @@
+name: Backend CI
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Resolve Go dependencies
+        working-directory: backend
+        run: |
+          go mod download
+          go mod verify
+          go mod tidy -diff
+      - name: Test Go APIs
+        working-directory: backend
+        run: |
+          go test -mod=readonly -race ./...
+          go vet -mod=readonly ./...
+          go run -mod=readonly . -export ../frontend/api-data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript source
+        run: |
+          for file in frontend/js/*.js; do
+            node --check "$file"
+          done
+      - name: Test frontend API client
+        run: node --test tests/api.test.mjs

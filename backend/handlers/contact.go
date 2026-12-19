@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-
 	"portfolio/models"
 	"portfolio/services"
 	"portfolio/utils"
@@ -17,24 +15,24 @@ type contactHandler struct {
 	send SendContactFunc
 }
 
-func Contact(send SendContactFunc) gin.HandlerFunc {
+func Contact(send SendContactFunc) http.HandlerFunc {
 	h := &contactHandler{send: send}
 	return h.handle
 }
 
-func (h *contactHandler) handle(c *gin.Context) {
+func (h *contactHandler) handle(w http.ResponseWriter, r *http.Request) {
 	var request models.ContactRequest
-	if err := utils.DecodeJSON(c, &request, 32768); err != nil {
-		utils.Error(c, http.StatusBadRequest, "Invalid JSON request")
+	if err := utils.DecodeJSON(w, r, &request, 32768); err != nil {
+		utils.Error(w, http.StatusBadRequest, "Invalid JSON request")
 		return
 	}
 	if err := services.ValidateContact(&request); err != nil {
-		utils.Error(c, http.StatusBadRequest, err.Error())
+		utils.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.send(c.Request.Context(), request); err != nil {
-		utils.Error(c, http.StatusServiceUnavailable, "Email service unavailable. Please use the email address shown.")
+	if err := h.send(r.Context(), request); err != nil {
+		utils.Error(w, http.StatusServiceUnavailable, "Email service unavailable. Please use the email address shown.")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "sent"})
+	utils.JSON(w, http.StatusOK, map[string]any{"status": "sent"})
 }

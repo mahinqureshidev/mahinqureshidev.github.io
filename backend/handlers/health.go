@@ -3,9 +3,9 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"portfolio/utils"
 )
 
-func Health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "success"})
+func Health(w http.ResponseWriter, r *http.Request) {
+	utils.JSON(w, http.StatusOK, map[string]any{"status": "success"})
 }

@@ -7,12 +7,9 @@ import (
 	"time"
 
 	"portfolio/services"
-
-	"github.com/gin-gonic/gin"
 )
 
 func Run() {
-	gin.SetMode(gin.ReleaseMode)
 	if _, err := AuthFromEnv(); err != nil {
 		log.Print("Admin login disabled: configure ADMIN_EMAIL, ADMIN_PASSWORD_HASH and JWT_SECRET.")
 	}

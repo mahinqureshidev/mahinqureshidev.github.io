@@ -5,8 +5,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
-
 	"portfolio/utils"
 )
 
@@ -15,15 +13,16 @@ type rateLimiter struct {
 	started     time.Time
 	count       int
 	maxRequests int
+	next        http.Handler
 }
 
 // RateLimit limits requests to one route per minute, per server process.
-func RateLimit(maxRequests int) gin.HandlerFunc {
-	limiter := &rateLimiter{maxRequests: maxRequests}
+func RateLimit(maxRequests int, next http.HandlerFunc) http.HandlerFunc {
+	limiter := &rateLimiter{maxRequests: maxRequests, next: next}
 	return limiter.handle
 }
 
-func (l *rateLimiter) handle(c *gin.Context) {
+func (l *rateLimiter) handle(w http.ResponseWriter, r *http.Request) {
 	l.mu.Lock()
 	if time.Since(l.started) >= time.Minute {
 		l.started = time.Now()
@@ -31,12 +30,12 @@ func (l *rateLimiter) handle(c *gin.Context) {
 	}
 	if l.count >= l.maxRequests {
 		l.mu.Unlock()
-		c.Header("Retry-After", "60")
-		utils.Error(c, http.StatusTooManyRequests, "Too many requests. Please try again later.")
+		w.Header().Set("Retry-After", "60")
+		utils.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
 	l.count++
 	l.mu.Unlock()
 
-	c.Next()
+	l.next.ServeHTTP(w, r)
 }

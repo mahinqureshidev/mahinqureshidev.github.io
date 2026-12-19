@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -11,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 
@@ -171,90 +171,106 @@ func (s *AuthService) tokenKey(_ *jwt.Token) (any, error) {
 	return s.signingKey, nil
 }
 
-const claimsKey = "auth.claims"
+type contextKey int
 
-func (s *AuthService) Authenticate(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
-	header := strings.Fields(c.GetHeader("Authorization"))
-	if len(header) != 2 || !strings.EqualFold(header[0], "Bearer") {
-		unauthorized(c)
-		return
-	}
+const claimsKey contextKey = iota
 
-	claims, err := s.Verify(header[1])
-	if err != nil {
-		unauthorized(c)
-		return
-	}
-
-	c.Set(claimsKey, claims)
-	c.Next()
+type authMiddleware struct {
+	service *AuthService
+	next    http.HandlerFunc
 }
 
-func (s *AuthService) Authorize(c *gin.Context) {
-	claims := getClaims(c)
+func (s *AuthService) Authenticate(next http.HandlerFunc) http.HandlerFunc {
+	m := &authMiddleware{service: s, next: next}
+	return m.authenticate
+}
+
+func (m *authMiddleware) authenticate(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	header := strings.Fields(r.Header.Get("Authorization"))
+	if len(header) != 2 || !strings.EqualFold(header[0], "Bearer") {
+		unauthorized(w)
+		return
+	}
+
+	claims, err := m.service.Verify(header[1])
+	if err != nil {
+		unauthorized(w)
+		return
+	}
+
+	ctx := context.WithValue(r.Context(), claimsKey, claims)
+	m.next.ServeHTTP(w, r.WithContext(ctx))
+}
+
+func (s *AuthService) Authorize(next http.HandlerFunc) http.HandlerFunc {
+	m := &authMiddleware{service: s, next: next}
+	return m.authorize
+}
+
+func (m *authMiddleware) authorize(w http.ResponseWriter, r *http.Request) {
+	claims := getClaims(r)
 	if claims == nil {
-		unauthorized(c)
+		unauthorized(w)
 		return
 	}
 	if claims.Role != "admin" {
-		utils.Error(c, http.StatusForbidden, "Insufficient permissions")
+		utils.Error(w, http.StatusForbidden, "Insufficient permissions")
 		return
 	}
-	c.Next()
+	m.next.ServeHTTP(w, r)
 }
 
-func getClaims(c *gin.Context) *models.Claims {
-	value, _ := c.Get(claimsKey)
-	claims, _ := value.(*models.Claims)
+func getClaims(r *http.Request) *models.Claims {
+	claims, _ := r.Context().Value(claimsKey).(*models.Claims)
 	return claims
 }
 
-func unauthorized(c *gin.Context) {
-	c.Header("WWW-Authenticate", "Bearer")
-	utils.Error(c, http.StatusUnauthorized, "Valid access token required")
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	utils.Error(w, http.StatusUnauthorized, "Valid access token required")
 }
 
-func (s *AuthService) LoginHandler(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
+func (s *AuthService) LoginHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 
 	var request models.LoginRequest
-	if err := utils.DecodeJSON(c, &request, 4096); err != nil {
-		utils.Error(c, http.StatusBadRequest, "Invalid JSON request")
+	if err := utils.DecodeJSON(w, r, &request, 4096); err != nil {
+		utils.Error(w, http.StatusBadRequest, "Invalid JSON request")
 		return
 	}
 
 	response, err := s.Login(request)
 	switch {
 	case errors.Is(err, ErrAuthUnavailable):
-		utils.Error(c, http.StatusServiceUnavailable, "Admin login is not configured")
+		utils.Error(w, http.StatusServiceUnavailable, "Admin login is not configured")
 	case errors.Is(err, ErrInvalidCredentials):
-		utils.Error(c, http.StatusUnauthorized, "Invalid email or password")
+		utils.Error(w, http.StatusUnauthorized, "Invalid email or password")
 	case err != nil:
-		utils.Error(c, http.StatusInternalServerError, "Unable to create access token")
+		utils.Error(w, http.StatusInternalServerError, "Unable to create access token")
 	default:
-		c.JSON(http.StatusOK, response)
+		utils.JSON(w, http.StatusOK, response)
 	}
 }
 
-func (s *AuthService) Me(c *gin.Context) {
-	claims := getClaims(c)
+func (s *AuthService) Me(w http.ResponseWriter, r *http.Request) {
+	claims := getClaims(r)
 	if claims == nil {
-		unauthorized(c)
+		unauthorized(w)
 		return
 	}
-	c.JSON(http.StatusOK, models.AuthUser{
+	utils.JSON(w, http.StatusOK, models.AuthUser{
 		Email: claims.Subject,
 		Role:  claims.Role,
 	})
 }
 
-func (s *AuthService) LogoutHandler(c *gin.Context) {
-	claims := getClaims(c)
+func (s *AuthService) LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	claims := getClaims(r)
 	if claims == nil {
-		unauthorized(c)
+		unauthorized(w)
 		return
 	}
 	s.Logout(claims)
-	c.Status(http.StatusNoContent)
+	w.WriteHeader(http.StatusNoContent)
 }

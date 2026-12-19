@@ -156,3 +156,36 @@ func (s *contactTestSender) send(_ context.Context, req models.ContactRequest) e
 func failingSender(context.Context, models.ContactRequest) error {
 	return errors.New("provider unavailable")
 }
+
+func TestRoutingErrors(t *testing.T) {
+	router := NewRouter(fakeSender)
+	tests := []struct {
+		method string
+		path   string
+		status int
+	}{
+		{http.MethodPost, "/api/v1/profile", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/contact", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/unknown", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/projects/", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/projects/sports-apis/extra", http.StatusNotFound},
+	}
+	for _, test := range tests {
+		response := authRequest(router, test.method, test.path, "", "")
+		if response.Code != test.status || !json.Valid(response.Body.Bytes()) {
+			t.Errorf("%s %s: got %d %s, want %d and JSON", test.method, test.path, response.Code, response.Body, test.status)
+		}
+		if test.status == http.StatusMethodNotAllowed && response.Header().Get("Allow") == "" {
+			t.Error("missing Allow header")
+		}
+	}
+}
+
+func TestFrontendServing(t *testing.T) {
+	t.Setenv("FRONTEND_DIR", "../frontend")
+	router := NewRouter(fakeSender)
+	response := authRequest(router, http.MethodGet, "/", "", "")
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Mahin") {
+		t.Fatalf("frontend response HTTP %d", response.Code)
+	}
+}

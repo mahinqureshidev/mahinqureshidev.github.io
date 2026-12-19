@@ -1,6 +1,6 @@
 # Mahin Qureshi portfolio
 
-Personal developer portfolio using a Go (Gin) REST API and plain HTML, CSS and JavaScript. The frontend renders the API responses; it does not contain duplicate portfolio data.
+Personal developer portfolio using a Go standard library (net/http) REST API and plain HTML, CSS and JavaScript. The frontend renders the API responses; it does not contain duplicate portfolio data.
 
 ## Project structure
 
@@ -13,7 +13,8 @@ backend/
   services/        Project filtering, contact validation and email delivery
   repository/      Portfolio content (no database needed)
   models/          Request and response structs
-  middleware/      JWT authentication, role authorization, CORS and rate limits
+  auth.go          JWT authentication and role authorization
+  middleware/      CORS and rate limits
   utils/           JSON responses
   export.go        Read-only API snapshots for GitHub Pages
 frontend/
@@ -79,20 +80,6 @@ Contact tests use a mock sender or a local test HTTP server; they do not send re
 
 ## Deployment
 
-**One-time migration:** This repository previously published static files from
-`master / (root)`. The new source layout has no root-level website or committed
-API snapshots. Before merging the migration PR, the repository owner must open
-Settings → Pages → Build and deployment and change Source to **GitHub Actions**.
-After merging to `master`, the Deploy frontend workflow tests the Go APIs,
-exports JSON, and publishes only `frontend/`. Do not choose Deploy from a branch.
-If deployment must be rerun, use Actions → Deploy frontend → Run workflow on master.
+GitHub Pages publishes the frontend through GitHub Actions. Set the Pages source to GitHub Actions in repository settings. The deployment workflow exports read-only JSON from the Go API and publishes the frontend after a merge to master.
 
-A feature-branch commit does not deploy the public website. Review and approve
-the PR first and let backend CI pass before merging. No one needs to deploy a Go
-server just to view the portfolio.
-
-GitHub Pages hosts static files and cannot run a Go server. The Pages workflow runs Go to export the actual read-only API responses into `frontend/api-data/` before publishing. Without a live API URL, the website uses these generated files; contact opens a pre-filled email draft instead of sending directly. The generated folder is ignored by Git.
-
-For live API calls, deploy the backend separately over HTTPS (such as on EC2) and set the public repository Actions variable `PORTFOLIO_API_BASE` to the deployed HTTPS URL ending in `/api/v1`. The browser then calls the real Go endpoints directly; it does not silently fall back to snapshots on API failures. See [contact setup](backend/CONTACT_SETUP.md) for Resend and CORS.
-
-Backend hosting and email credentials are not provisioned by the frontend deployment. The existing Mahin portfolio artwork and resume are unchanged; no credentials or deployment infrastructure from the reference repository are reused.
+To enable live API calls, deploy the backend over HTTPS and set the Actions variable `PORTFOLIO_API_BASE` to its URL ending in `/api/v1`. Without it, the website uses static JSON and the contact form opens an email draft. See [contact setup](backend/CONTACT_SETUP.md) for email delivery configuration.

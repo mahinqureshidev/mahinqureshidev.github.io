@@ -5,16 +5,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
-
-	"github.com/gin-gonic/gin"
 )
 
 // DecodeJSON limits the body and rejects unknown fields or trailing JSON.
-func DecodeJSON(c *gin.Context, destination any, maxBytes int64) error {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
-	defer c.Request.Body.Close()
+func DecodeJSON(w http.ResponseWriter, r *http.Request, destination any, maxBytes int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	defer r.Body.Close()
 
-	decoder := json.NewDecoder(c.Request.Body)
+	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
 		return err

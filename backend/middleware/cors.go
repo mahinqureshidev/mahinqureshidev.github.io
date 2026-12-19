@@ -5,28 +5,27 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gin-gonic/gin"
-
 	"portfolio/utils"
 )
 
 type corsMiddleware struct {
 	allowedOrigins string
+	next           http.Handler
 }
 
-func CORS(allowedOrigins string) gin.HandlerFunc {
-	m := &corsMiddleware{allowedOrigins: allowedOrigins}
-	return m.handle
+func CORS(allowedOrigins string, next http.Handler) http.Handler {
+	m := &corsMiddleware{allowedOrigins: allowedOrigins, next: next}
+	return m
 }
 
-func (m *corsMiddleware) handle(c *gin.Context) {
-	origin := c.GetHeader("Origin")
-	c.Writer.Header().Add("Vary", "Origin")
+func (m *corsMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	origin := r.Header.Get("Origin")
+	w.Header().Add("Vary", "Origin")
 
 	if origin != "" {
 		allowed := false
 		originURL, err := url.Parse(origin)
-		if err == nil && (originURL.Scheme == "http" || originURL.Scheme == "https") && originURL.Host == c.Request.Host {
+		if err == nil && (originURL.Scheme == "http" || originURL.Scheme == "https") && originURL.Host == r.Host {
 			allowed = true
 		}
 		for _, value := range strings.Split(m.allowedOrigins, ",") {
@@ -36,17 +35,17 @@ func (m *corsMiddleware) handle(c *gin.Context) {
 			}
 		}
 		if !allowed {
-			utils.Error(c, http.StatusForbidden, "Origin not allowed")
+			utils.Error(w, http.StatusForbidden, "Origin not allowed")
 			return
 		}
-		c.Header("Access-Control-Allow-Origin", origin)
-		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 	}
 
-	if c.Request.Method == http.MethodOptions && origin != "" {
-		c.AbortWithStatus(http.StatusNoContent)
+	if r.Method == http.MethodOptions && origin != "" {
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	c.Next()
+	m.next.ServeHTTP(w, r)
 }

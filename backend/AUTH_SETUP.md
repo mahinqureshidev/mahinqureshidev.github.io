@@ -4,7 +4,7 @@ Public portfolio endpoints remain public. Only admin APIs require a JWT with the
 `admin` role. No user registration, default credentials or public admin links
 are provided.
 
-All authentication and authorization code lives in `backend/auth.go`. The Gin
+All authentication and authorization code lives in `backend/auth.go`. The HTTP
 routes in `routes.go` use the named `Authenticate` and `Authorize` methods.
 
 ## Configure locally (PowerShell)
@@ -65,5 +65,4 @@ Tokens expire after 15 minutes. Logout revocation and rate limits are in memory
 for a single process; restart clears them. A previously revoked token may remain
 valid until expiry after a restart, so rotate the signing secret if necessary.
 For multi-instance production sessions, use a shared durable revocation store
-and per-IP proxy rate limits. This phase intentionally has no refresh tokens,
-database-based user management, editable portfolio admin UI or admin CRUD.
+and per-IP proxy rate limits. The API does not implement refresh tokens or database-backed users.

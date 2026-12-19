@@ -1,13 +1,98 @@
-# Mahin Qureshi — GitHub Pages portfolio
+# Mahin Qureshi portfolio
 
-1. Extract this ZIP.
-2. Open https://github.com/mahinqureshidev/mahinqureshidev.github.io in the owner's account.
-3. Select **Add file → Upload files**, and upload the extracted contents directly to the root of the main branch (not the ZIP or an enclosing folder).
-4. Commit changes. Under Settings → Pages choose **Deploy from a branch → main → / (root)**.
-5. After deployment open https://mahinqureshidev.github.io/.
+Personal developer portfolio using a Go (Gin) REST API and plain HTML, CSS and JavaScript. The frontend renders the API responses; it does not contain duplicate portfolio data.
 
-This package is static and includes all required API JSON snapshots. Contact form submission creates an email draft; it does not send email directly. Use the optional full source ZIP for Go backend deployment.
+## Project structure
 
-Before publishing: the included original resume contains a phone number and old GitHub username. Confirm permission to publish it. The experience dates from the resume overlap; confirm the dates. The original 3D cat effect has been removed to establish distinct visual branding.
+```
+backend/
+  main.go          Entry point
+  application.go   HTTP server
+  routes.go        API routes and local frontend serving
+  handlers/        HTTP request and response handling
+  services/        Project filtering, contact validation and email delivery
+  repository/      Portfolio content (no database needed)
+  models/          Request and response structs
+  middleware/      JWT authentication, role authorization, CORS and rate limits
+  utils/           JSON responses
+  export.go        Read-only API snapshots for GitHub Pages
+frontend/
+  index.html       Page markup and templates
+  css/style.css    Responsive design
+  js/config.js     Public API URL
+  js/api.js        HTTP requests
+  js/app.js        Render data and handle UI events
+  js/animations.js
+  js/theme.js      Light/dark theme switch
+  images/          Portfolio images
+  Mahin-Qureshi-Resume.pdf       Downloadable resume
+```
 
-New lavender editorial design, original fictional female developer illustration, themed project art and light/dark theme switch.
+## Run locally
+
+Install Go 1.25 or newer. From the repository root:
+
+```sh
+cd backend
+go mod download
+go run .
+```
+
+Open http://localhost:8080. Go serves both the API and frontend; no npm installation is needed. The default port is 8080. Set PORT or FRONTEND_DIR in the environment if needed.
+
+Try http://localhost:8080/api/v1/profile or use Postman.
+
+## API routes
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/v1/health | Server health |
+| GET | /api/v1/profile | Profile and career highlights |
+| GET | /api/v1/experience | Work experience |
+| GET | /api/v1/skills | Skills and categories |
+| GET | /api/v1/social-links | Social profiles |
+| GET | /api/v1/expertise | Engineering expertise |
+| GET | /api/v1/projects | Project list and category options |
+| GET | /api/v1/projects?type=backend | Filter projects on the server |
+| GET | /api/v1/projects/sports-apis | Single project details |
+| GET | /api/v1/contact-types | Accepted inquiry types |
+| POST | /api/v1/contact | Validate and send an inquiry |
+| POST | /api/v1/auth/login | Exchange admin credentials for a JWT |
+| GET | /api/v1/auth/me | Authenticated identity |
+| POST | /api/v1/auth/logout | Revoke the current access token in this process |
+| GET | /api/v1/admin/overview | Admin-only summary |
+
+## Authentication
+
+Public portfolio APIs remain accessible to visitors. Admin APIs use short-lived JWT bearer tokens and a separate role authorization middleware. The backend uses bcrypt hashes and a randomly generated signing secret. See [admin setup](backend/AUTH_SETUP.md) for local configuration, Postman requests, and limitations.
+
+## Test
+
+```sh
+cd backend
+go mod download
+go test -race ./...
+go vet ./...
+```
+
+Contact tests use a mock sender or a local test HTTP server; they do not send real emails. With Node.js 22+ installed, run `node --test tests/api.test.mjs` from the repository root to check the frontend API client.
+
+## Deployment
+
+**One-time migration:** This repository previously published static files from
+`master / (root)`. The new source layout has no root-level website or committed
+API snapshots. Before merging the migration PR, the repository owner must open
+Settings → Pages → Build and deployment and change Source to **GitHub Actions**.
+After merging to `master`, the Deploy frontend workflow tests the Go APIs,
+exports JSON, and publishes only `frontend/`. Do not choose Deploy from a branch.
+If deployment must be rerun, use Actions → Deploy frontend → Run workflow on master.
+
+A feature-branch commit does not deploy the public website. Review and approve
+the PR first and let backend CI pass before merging. No one needs to deploy a Go
+server just to view the portfolio.
+
+GitHub Pages hosts static files and cannot run a Go server. The Pages workflow runs Go to export the actual read-only API responses into `frontend/api-data/` before publishing. Without a live API URL, the website uses these generated files; contact opens a pre-filled email draft instead of sending directly. The generated folder is ignored by Git.
+
+For live API calls, deploy the backend separately over HTTPS (such as on EC2) and set the public repository Actions variable `PORTFOLIO_API_BASE` to the deployed HTTPS URL ending in `/api/v1`. The browser then calls the real Go endpoints directly; it does not silently fall back to snapshots on API failures. See [contact setup](backend/CONTACT_SETUP.md) for Resend and CORS.
+
+Backend hosting and email credentials are not provisioned by the frontend deployment. The existing Mahin portfolio artwork and resume are unchanged; no credentials or deployment infrastructure from the reference repository are reused.
